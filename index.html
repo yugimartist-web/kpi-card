@@ -4,11 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Карточка показателя. KPI</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="calculation.js" defer></script>
+  <script src="wizard.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>Карточка показателя. KPI</h1>
-    <p>Стартовая страница проекта.</p>
+  <main class="desktop" aria-label="Рабочий экран, 1024 на 678">
+    <button class="background-add" type="button" aria-label="Открыть карточку расчетного показателя" aria-controls="kpi-card"></button>
+    <article id="kpi-card" class="card" aria-label="Карточка расчетного показателя">
+      <div class="card-main">
+        <header class="card-header">
+          <div class="toolbar"><span><i>ƒ(x)</i> Расчетный</span><button class="date text-button" type="button">с ноября по …</button><button class="save" type="button" disabled>Сохранить</button></div>
+          <input class="title-field" aria-label="Название" placeholder="Название">
+          <div class="fields">
+            <label class="field-with-label"><span>Краткое название</span><input></label>
+            <label class="field-with-label"><span>По формуле</span><input></label>
+          </div>
+          <input aria-label="Комментарий" placeholder="Комментарий">
+        </header>
+        <ol class="wizard" aria-label="Настройка показателя">
+          <li class="step current" aria-current="step">
+            <h2>Значимость</h2>
+            <fieldset class="choices" aria-label="Значимость">
+              <label><input type="radio" name="importance" value="key"><span><strong>Ключевой</strong><small>Наиболее важный показатель. Участвует при расчете результативности по схеме мотивации.</small></span></label>
+              <label><input type="radio" name="importance" value="regular"><span><strong>Обычный</strong><small>Может иметь плановое значение. Влияет на результативность, если используется для расчета ключевого показателя.</small></span></label>
+              <label><input type="radio" name="importance" value="auxiliary"><span><strong>Вспомогательный</strong><small>Используется для доп. расчетов. Пользователь без прав не увидит этот показатель.</small></span></label>
+            </fieldset>
+          </li>
+          <li class="step pending">Формат</li>
+          <li class="step pending">Период расчета</li>
+          <li class="step pending">План</li>
+          <li class="step pending">Кому рассчитываем</li>
+          <li class="step pending">Расчет</li>
+          <li class="step pending">По периодам</li>
+          <li class="step pending">По отделу</li>
+          <li class="step pending">В зарплату</li>
+        </ol>
+      </div>
+      <dialog class="component-popup" aria-label="Настройки показателя"></dialog>
+      <aside class="rail" aria-label="Действия карточки">
+        <div class="rail-group">
+          <button class="icon circle close-card" type="button" aria-label="Закрыть карточку"><img src="assets/close.svg" alt=""></button>
+          <span class="icon"><img src="assets/copy.svg" alt="Копировать"></span>
+          <span class="icon"><img src="assets/bell.svg" alt="Уведомления"></span>
+          <span class="icon"><img src="assets/settings.svg" alt="Действия"></span>
+        </div>
+        <div class="rail-group bottom">
+          <span class="icon circle today">16<small>чт</small></span>
+          <span class="icon circle"><img src="assets/phone.svg" alt="Звонок"></span>
+          <span class="icon circle"><img src="assets/chat.svg" alt="Сообщения"></span>
+          <span class="icon circle help"><img src="assets/help.svg" alt="Помощь"></span>
+        </div>
+      </aside>
+    </article>
   </main>
 </body>
 </html>
