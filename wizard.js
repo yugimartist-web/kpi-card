@@ -25,7 +25,7 @@ const steps = [
   { key: "trend", title: "Тренд", options: ["Больше", "Меньше"], icons: ["trend-up", "trend-down"], note: "Лучше, когда значение показателя", advance: true },
   { key: "period", title: "Период учета", pending: "Период расчета", options: ["Месяц", "День"], advance: true },
   { key: "plan", title: "План" },
-  { key: "audience", title: "Кому", pending: "Кому рассчитываем", options: ["Сотрудникам и подразделениям", "Подразделениям", "По компании в целом"], advance: true },
+  { key: "audience", title: "Кому", pending: "Кому рассчитываем", options: ["Сотрудникам и подразделениям", "Подразделениям"], advance: true },
   { key: "calculation", title: "Расчет", options: ["Сумма показателей", "По счетчику", "По формуле"] },
   { key: "period-totals", title: "Итоги", pending: "По периодам", advance: true },
   { key: "department", title: "По отделу", advance: true },
