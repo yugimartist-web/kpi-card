@@ -877,3 +877,12 @@ button.result-value:hover:not(:disabled) { color: var(--text-hover); }
 }
 .period-totals-step .choices { width: 154px; margin-left: var(--space-2xs); }
 .period-totals-step .option > span { padding-inline: var(--space-s); }
+
+.department-options { width: min(300px, 100%); }
+.department-options .option:has(small) { min-height: 49px; }
+.department-options .option strong { line-height: 20px; }
+.department-options .option small { font-size: var(--font-xs); line-height: 17px; }
+.anchored-menu .department-options { width: min(289px, 100%); }
+.anchored-menu .department-options .option:has(small) > span { padding-block: 6px; }
+.anchored-menu .department-options .option strong { min-height: 20px; }
+.department-plan-note { padding-left: var(--space-m); color: var(--text-muted); }

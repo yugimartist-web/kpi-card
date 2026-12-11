@@ -25,10 +25,10 @@ const steps = [
   { key: "trend", title: "Тренд", options: ["Больше", "Меньше"], icons: ["trend-up", "trend-down"], note: "Лучше, когда значение показателя", advance: true },
   { key: "period", title: "Период учета", pending: "Период расчета", options: ["Месяц", "День"], advance: true },
   { key: "plan", title: "План" },
-  { key: "audience", title: "Кому", pending: "Кому рассчитываем", options: ["Сотрудникам и подразделениям", "Подразделениям"], advance: true },
+  { key: "audience", title: "Кому", pending: "Кому рассчитываем", options: ["Сотрудникам и подразделениям", "Подразделениям", "По компании в целом"], advance: true },
   { key: "calculation", title: "Расчет", options: ["Сумма показателей", "По счетчику", "По формуле"] },
   { key: "period-totals", title: "Итоги", pending: "По периодам", advance: true },
-  { key: "department", title: "По отделу", options: ["Сумма показателей", "Сумма по сотрудникам", "Не рассчитывать"], details: ["Правило расчета указано в шаге «Расчет»"], advance: true },
+  { key: "department", title: "По отделу", advance: true },
   { key: "payroll", title: "В зарплату", options: ["Не брать", "Брать по виду НУ"] },
 ];
 
@@ -77,7 +77,7 @@ function iconButton(label, icon, className, onClick) {
 
 function availableSteps() {
   return steps.filter(({ key }) =>
-    (key !== "department" || (values.get("audience") !== "Подразделениям" && values.get("calculation") !== "По счетчику")) &&
+    (key !== "department" || ((!values.has("audience") || values.get("audience") === "Сотрудникам и подразделениям") && values.get("calculation") !== "По счетчику")) &&
     (key !== "trend" || values.get("format") !== "Логический (да/нет)"));
 }
 
@@ -126,7 +126,7 @@ function goTo(key) {
 
 function updateChoice(step, value) {
   values.set(step.key, value);
-  if (step.key === "audience" && value === "Подразделениям" ||
+  if (step.key === "audience" && value !== "Сотрудникам и подразделениям" ||
       step.key === "calculation" && value === "По счетчику") values.delete("department");
   if (step.advance) {
     continueFrom();
@@ -160,6 +160,31 @@ function choices(key, options, change, details = [], icons = [], selection = val
     group.append(label);
   }
   return group;
+}
+
+// The prototype keeps the selected row separate from its changing caption.
+function departmentOptions() {
+  const total = values.get("period-totals");
+  const employeeLabel = total === sum ? "Сумма по сотрудникам" : total;
+  const summary = bounds.includes(total) || total === "Последнее" ? total + " по сотрудникам" : employeeLabel;
+  return [
+    { key: "method", label: values.get("calculation"), detail: "Правило расчета указано в шаге “Расчет”" },
+    { key: "employees", label: employeeLabel, summary },
+    { key: "off", label: "Не рассчитывать" },
+  ];
+}
+
+function stepChoices(step, change) {
+  if (step.key === "department") {
+    const items = departmentOptions();
+    const labels = items.map(item => item.label);
+    const selected = items.find(item => item.key === values.get(step.key));
+    const group = choices(step.key, labels, label => change(items[labels.indexOf(label)].key),
+      items.map(item => item.detail), [], new Map([[step.key, selected?.label]]));
+    group.classList.add("department-options");
+    return group;
+  }
+  return choices(step.key, step.key === "period-totals" ? periodTotals() : step.options, change, step.details, step.icons);
 }
 
 function formatControls(refresh, selection = values) {
@@ -337,7 +362,7 @@ function currentRow(step) {
   row.append(heading);
   const body = el("div", "options-body");
   row.append(body);
-  const group = () => choices(step.key, step.key === "period-totals" ? periodTotals() : step.options, (value) => updateChoice(step, value), step.details, step.icons);
+  const group = () => stepChoices(step, value => updateChoice(step, value));
 
   switch (step.key) {
     case "format":
@@ -428,6 +453,9 @@ function refreshAfterEdit() {
   if (values.has("period-totals") && !periodTotals().includes(values.get("period-totals"))) {
     values.delete("period-totals");
     goTo("period-totals");
+  } else if ((finished || current === "payroll") && !values.has("department") &&
+      availableSteps().some(step => step.key === "department")) {
+    goTo("department");
   } else if (current === "department" && !availableSteps().some(step => step.key === current)) {
     goTo("payroll");
   } else {
@@ -436,10 +464,9 @@ function refreshAfterEdit() {
 }
 
 function chooseFromMenu(step, trigger) {
-  const options = step.key === "period-totals" ? periodTotals() : step.options;
-  const group = choices(step.key, options, (value) => {
+  const group = stepChoices(step, (value) => {
     values.set(step.key, value);
-    if (step.key === "audience" && value === "Подразделениям" ||
+    if (step.key === "audience" && value !== "Сотрудникам и подразделениям" ||
         step.key === "calculation" && value === "По счетчику") values.delete("department");
     saved = false;
     popup.close();
@@ -448,7 +475,7 @@ function chooseFromMenu(step, trigger) {
     if (step.key === "payroll" && value === "Брать по виду НУ" && !values.has("accrual")) {
       popup.addEventListener("close", () => openPicker("accrual"), { once: true });
     }
-  }, step.details, step.icons);
+  });
   if (step.key === "calculation") group.querySelector(".choice-title").textContent = "Сумма зависимых показателей";
   anchoredMenu(step.title, group, trigger, menuWidths[step.key], { importance: "importance-menu", trend: "trend-menu" }[step.key]);
 }
@@ -547,11 +574,15 @@ function completedRow(step, department, combineDepartment) {
     const detail = iconButton("Детализировать план", actionIcon("more-vertical"), "text-button inline-icon", planDetails);
     const panel = iconButton("Панель детализации плана", actionIcon("open-panel"), "text-button inline-icon", () => openPlanPanel());
     line.append(detail, panel);
+    if (values.get("plan") && values.get("department") === "method" && values.get("calculation") === "По формуле") {
+      line.append(el("div", "department-plan-note", "План подразделения - по сотрудникам"));
+    }
   }
   if (step.key === "period-totals" && combineDepartment && department) {
     const departmentStep = steps.find(({ key }) => key === "department");
     const total = el("div", "summary-value department-summary");
-    const value = button(department.toLowerCase(), "text-button result-value", (event) => chooseFromMenu(departmentStep, event.currentTarget));
+    const selected = departmentOptions().find(item => item.key === department);
+    const value = button((selected.summary || selected.label).toLowerCase(), "text-button result-value", (event) => chooseFromMenu(departmentStep, event.currentTarget));
     value.dataset.step = "department";
     total.append(el("span", "summary-prefix", "По подразделению"), value);
     line.append(total);
