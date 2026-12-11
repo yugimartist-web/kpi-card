@@ -290,6 +290,7 @@ function openPicker(kind) {
   redraw();
   popup.classList.add("picker-popup");
   dialog(source.title, body);
+  directoryFrame("accrual-directory");
   popup.querySelector(".popup-close").before(apply);
   popup.addEventListener("close", () => popup.classList.remove("picker-popup"), { once: true });
   search.focus({ preventScroll: true });
@@ -299,6 +300,7 @@ function planDetails(event) {
   const sections = [
     ["Добавить пороговое значение", [
       ["Точка отсчета", "Результат, хуже которого значение быть не может", "danger"],
+      ["Критическое значение", "От этого значения будем считать результативность сотрудника", "critical"],
       ["Предел мечтаний", "Результат, лучше которого значение быть не может", "accent"],
     ]],
     ["Детализировать значения", [["По сотрудникам"], ["По должностям"]]],
@@ -320,26 +322,52 @@ function planDetails(event) {
       menu.append(option);
     }
   }
-  anchoredMenu("Детализировать значения", menu, event.currentTarget, 358, "plan-details-menu");
+  anchoredMenu("Детализировать значения", menu, event.currentTarget, 426, "plan-details-menu");
 }
 
 function openThresholds(title) {
-  const layout = el("div", "threshold-layout");
-  const chart = el("div", "threshold-chart");
-  chart.setAttribute("aria-hidden", "true");
-  chart.append(el("span", "threshold-point threshold-point-low"), el("span", "threshold-point threshold-point-plan"));
-  const list = el("div", "threshold-fields");
-  for (const [label, name, kind] of [[title, "plan:" + title, "low"], ["План", "plan", "target"]]) {
-    const line = el("label", "threshold-field " + kind);
-    line.append(el("span", "", label), textField(name, label, "detail-input", "number"));
-    list.append(line);
-  }
-  layout.append(chart, list);
-  popup.classList.add("threshold-popup");
-  dialog("Пороги", layout);
-  const apply = iconButton("Применить пороги", imageIcon("menu-check"), "confirm-icon", () => { popup.close(); render(); });
+  const names=["Точка отсчета","Критическое значение","Предел мечтаний"];
+  const draft=new Map((values.get("thresholds")||[]).map(([k,v])=>[k,{...v}]));
+  if(!draft.has(title))draft.set(title,{name:title,amount:""});
+  let plan=values.get("plan")||"";
+  const layout=el("div","threshold-layout"),chart=el("div","threshold-preview"),rows=el("div","threshold-table");
+  const drawChart=()=>{
+    chart.replaceChildren(el("div","threshold-track"));
+    for(const [i,[key,entry]] of [...draft,["План",{amount:plan}]].entries()){
+      const pct=key==="План"?100:Number(plan)!==0&&entry.amount?Math.round(100*entry.amount/plan):null;
+      const marker=el("span","threshold-marker");marker.dataset.kind=key;
+      marker.style.left=(key==="План"?79:pct===null?Math.min(65,23+i*16):Math.min(97,Math.max(2,79*pct/100)))+"%";
+      marker.append(el("b","",entry.amount),el("small","",pct===null?"":pct+"%"));chart.append(marker);
+    }
+  };
+  const draw=()=>{
+    rows.replaceChildren();drawChart();
+    for(const [key,entry] of [...draft,["План",{name:"План",amount:plan}]]){
+      const row=el("div","threshold-entry");row.dataset.kind=key;
+      const label=el("input"),amount=el("input"),percent=el("span","threshold-percent");
+      label.setAttribute("aria-label","Название порога");label.value=entry.name;label.readOnly=key==="План";
+      amount.type="number";amount.step="any";amount.setAttribute("aria-label",key);amount.value=entry.amount;
+      const refreshPercent=()=>{percent.textContent=key==="План"?"100 %":Number(plan)!==0&&entry.amount?Math.round(100*entry.amount/plan)+" %":"%";};
+      refreshPercent();
+      label.oninput=()=>{entry.name=label.value;};
+      amount.oninput=()=>{if(key==="План")plan=amount.value;else entry.amount=amount.value;drawChart();for(const update of rows.querySelectorAll(".threshold-entry"))update.refreshPercent();};
+      row.refreshPercent=refreshPercent;row.append(label,amount,percent);
+      if(key!=="План")row.append(iconButton("Удалить порог",imageIcon("panel-close-link"),"text-button",()=>{draft.delete(key);draw();}));
+      rows.append(row);
+    }
+  };
+  const add=button("+","calc-add threshold-add",()=>{
+    const menu=overlay("Добавить пороговое значение","scheme-menu",add);
+    for(const name of names.filter(k=>!draft.has(k)))menu.body.append(button(name,"text-button",()=>{draft.set(name,{name,amount:""});draw();menu.panel.close();}));
+  });
+  add.setAttribute("aria-label","Добавить пороговое значение");
+  layout.append(chart,rows,add);draw();
+  popup.classList.add("threshold-popup");dialog("Пороги",layout);
+  const apply=iconButton("Применить пороги",imageIcon("menu-check"),"confirm-icon",()=>{
+    values.set("thresholds",[...draft]);values.set("plan",plan);saved=false;popup.close();render();
+  });
   popup.querySelector(".popup-close").before(apply);
-  popup.addEventListener("close", () => popup.classList.remove("threshold-popup"), { once: true });
+  popup.addEventListener("close",()=>popup.classList.remove("threshold-popup"),{once:true});
 }
 
 function openPlanPanel(detail) {
@@ -564,6 +592,9 @@ function completedRow(step, department, combineDepartment) {
     line.classList.add("importance-summary");
     line.append(importanceWeight());
   }
+  if (step.key === "importance") {
+    line.append(iconButton("История весов", actionIcon("more-vertical"), "text-button inline-icon", event => weightHistory(event.currentTarget)));
+  }
   if (step.key === "format" && values.has("trend")) {
     const trendStep = steps.find(({ key }) => key === "trend");
     const glyph = values.get("trend") === "Больше" ? "trend-up" : "trend-down";
@@ -572,10 +603,19 @@ function completedRow(step, department, combineDepartment) {
   }
   if (step.key === "plan") {
     const detail = iconButton("Детализировать план", actionIcon("more-vertical"), "text-button inline-icon", planDetails);
-    const panel = iconButton("Панель детализации плана", actionIcon("open-panel"), "text-button inline-icon", () => openPlanPanel());
+    const panel = iconButton("Панель детализации плана", actionIcon("open-panel"), "text-button inline-icon", event => serviceWindow("Панель детализации плана и ставки", event.currentTarget));
     line.append(detail, panel);
     if (values.get("plan") && values.get("department") === "method" && values.get("calculation") === "По формуле") {
-      line.append(el("div", "department-plan-note", "План подразделения - по сотрудникам"));
+      const note=el("div","department-plan-note","План подразделения - ");
+      const rule=button(values.get("department-plan")||"по сотрудникам","text-button",()=>{
+        const menu=overlay("План подразделения","scheme-menu",rule);
+        for(const name of ["Сумма","Среднее","Минимальное","Максимальное","Равен плану одного сотрудника"]){
+          const option=button(name,"text-button",()=>{values.set("department-plan",name.toLowerCase());saved=false;menu.panel.close();render();});
+          if(name.startsWith("Равен"))option.append(el("small","","Когда план не зависит от кол-ва сотрудников, например, процент выполнения."));
+          menu.body.append(option);
+        }
+      });
+      note.append(rule);line.append(note);
     }
   }
   if (step.key === "period-totals" && combineDepartment && department) {
@@ -646,11 +686,7 @@ function render(moveFocus = false, focusKey, focusValue) {
 }
 
 save.addEventListener("click", () => { saved = true; periodLocked = true; render(); });
-card.querySelector(".date").addEventListener("click", () => {
-  const list = el("div");
-  for (const period of ["Февраль’27 — …", "Январь", "Ноябрь’26 — Декабрь’26"]) list.append(el("p", "", period));
-  dialog("История весов", list);
-});
+card.querySelector(".date").addEventListener("click", event => periodPicker(event.currentTarget));
 card.querySelector(".close-card").addEventListener("click", () => {
   card.hidden = true;
   document.querySelector(".background-add").focus();

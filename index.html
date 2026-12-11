@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Карточка показателя. KPI</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="overlays.css">
   <script src="calculation.js" defer></script>
   <script src="wizard.js" defer></script>
+  <script src="overlays.js" defer></script>
 </head>
 <body>
   <main class="desktop" aria-label="Рабочий экран, 1024 на 678">
@@ -14,7 +16,7 @@
     <article id="kpi-card" class="card" aria-label="Карточка расчетного показателя">
       <div class="card-main">
         <header class="card-header">
-          <div class="toolbar"><span><i>ƒ(x)</i> Расчетный</span><button class="date text-button" type="button">с ноября по …</button><button class="save" type="button" disabled>Сохранить</button></div>
+          <div class="toolbar"><span><button class="text-button choose-kpi-icon" type="button" aria-label="Выбрать иконку показателя">ƒ(x)</button> Расчетный</span><button class="date text-button" type="button">с ноября по …</button><button class="save" type="button" disabled>Сохранить</button></div>
           <input class="title-field" aria-label="Название" placeholder="Название">
           <div class="fields">
             <label class="field-with-label"><span>Краткое название</span><input></label>
@@ -46,8 +48,8 @@
         <div class="rail-group">
           <button class="icon circle close-card" type="button" aria-label="Закрыть карточку"><img src="assets/close.svg" alt=""></button>
           <span class="icon"><img src="assets/copy.svg" alt="Копировать"></span>
-          <span class="icon"><img src="assets/bell.svg" alt="Уведомления"></span>
-          <span class="icon"><img src="assets/settings.svg" alt="Действия"></span>
+          <button class="icon notification-button" aria-label="Уведомления"><img src="assets/bell.svg" alt=""></button>
+          <button class="icon fixation-button" aria-label="Фиксация показателя"><img src="assets/settings.svg" alt=""></button>
         </div>
         <div class="rail-group bottom">
           <span class="icon circle today">16<small>чт</small></span>

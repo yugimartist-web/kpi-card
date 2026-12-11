@@ -1,9 +1,9 @@
 const metricSources = [
   { name: "Продажа лицензий", code: "ПродажаЛиц", description: "Процент бонуса от каждого проданного лицензионного наименования на 2 года" },
   { name: "Услуги", code: "БонУслуги", description: "Бонус за продажу услуг" },
-  { name: "Оборудование и чужие программы", code: "БонТовары", description: "Бонус за продажу товаров" },
-  { name: "Оформление документов", code: "ОформДок", description: "Фиксированная сумма бонуса за оформление отгрузки" },
-  { name: "Сертификаты ЭП", code: "БонЭП", description: "Бонус за продажу сертификатов электронной подписи" },
+  { name: "Оборудование и чужие программы", code: "БонТовары", description: "Бонус за продажу товаров. В том числе за продажу права использования КриптоПро и проч..." },
+  { name: "Оформление документов", code: "ОформДок", description: "Фиксированная сумма бонуса за оформление документов отгрузки" },
+  { name: "Сертификаты ЭП", code: "БонЭП", description: "Бонус за продажу сертификатов электронных подписей" },
   { name: "Продажа ОФД", code: "БонОФД", description: "Бонус за продажу ОФД" },
 ];
 const metricDetails = new Map();
@@ -36,7 +36,21 @@ function openMetricPicker(method) {
   search.type = "search";
   search.placeholder = "Показатель";
   search.setAttribute("aria-label", "Найти показатель");
-  searchBar.append(search, el("span", "metric-scheme", "Эффективность работника"));
+  let scheme = "Эффективность работника";
+  const tag = button("", "metric-scheme", () => setScheme("Все схемы"));
+  const filter = iconButton("Фильтр по схемам", imageIcon("scheme-filter"), "text-button scheme-filter", () => {
+    const child = overlay("ФИЛЬТР", "scheme-menu", filter);
+    for (const name of ["Все схемы", "Эффективность работника", "Схема мотивации отдела продаж", "Схема менеджеров", "Схема руководителей"]) {
+      const opt = button(name, "text-button", () => { setScheme(name); child.panel.close(); });
+      opt.setAttribute("aria-pressed", String(scheme === name)); child.body.append(opt);
+    }
+  });
+  function setScheme(name) {
+    scheme = name; tag.textContent = name + " ×"; tag.hidden = name === "Все схемы";
+    redraw(); setCount();
+  }
+  tag.textContent = scheme + " ×";
+  searchBar.append(search, tag, filter);
   const list = el("div", "metric-picker-list");
   const count = el("span", "metric-picker-count");
   const apply = iconButton("Подтвердить выбор", imageIcon("menu-check"), "confirm-icon", () => {
@@ -56,7 +70,8 @@ function openMetricPicker(method) {
   const redraw = () => {
     const query = search.value.trim().toLocaleLowerCase("ru");
     list.replaceChildren();
-    for (const metric of metricSources.filter(({ name, code }) => (name + " " + code).toLocaleLowerCase("ru").includes(query))) {
+    const metrics = ["Все схемы", "Эффективность работника"].includes(scheme) ? metricSources : [];
+    for (const metric of metrics.filter(({ name, code }) => (name + " " + code).toLocaleLowerCase("ru").includes(query))) {
       const row = el("label", "metric-picker-row");
       const check = el("input");
       check.type = "checkbox";
@@ -94,6 +109,7 @@ function openMetricPicker(method) {
   setCount();
   popup.classList.add("picker-popup", "metric-picker");
   dialog("Выбор показателя", content);
+  directoryFrame("metrics-directory");
   popup.querySelector(".popup-title").prepend(searchBar);
   popup.querySelector(".popup-close").before(count, apply);
   popup.addEventListener("close", () => popup.classList.remove("picker-popup", "metric-picker"), { once: true });
@@ -170,34 +186,30 @@ function addMetrics(method) {
   return iconButton("Добавить показатели", actionIcon("add-glyph"), "calc-add", () => openMetricPicker(method));
 }
 
-function formulaEditor(expanded = false) {
+function formulaEditor() {
   const box = el("div", "calc-formula");
   const edit = el("textarea");
   edit.placeholder = "//Введите код";
   edit.setAttribute("aria-label", "Код формулы");
   edit.value = values.get("formula-code") ?? "";
-  if (!expanded) {
-    edit.addEventListener("input", () => {
-      values.set("formula-code", edit.value);
-      saved = false;
-      save.disabled = !finished;
+  edit.addEventListener("input", () => {
+    values.set("formula-code", edit.value);
+    saved = false;
+    save.disabled = !finished;
+  });
+  const expand = iconButton("Развернуть редактор", actionIcon("expand-glyph"), "text-button formula-expand",
+    event => {
+      const { panel, body } = overlay("Редактор прикладного кода", "code-window", event.currentTarget);
+      const draft = edit.cloneNode();
+      draft.value = edit.value;
+      body.append(draft, button("Готово", "primary", () => {
+        edit.value = draft.value;
+        edit.dispatchEvent(new Event("input"));
+        panel.close();
+      }));
+      draft.focus();
     });
-    const expand = iconButton("Развернуть редактор", actionIcon("expand-glyph"), "text-button formula-expand", () => {
-      const body = formulaEditor(true);
-      dialog("Редактор прикладного кода", body);
-      popup.classList.add("calc-editor-popup");
-      popup.addEventListener("close", () => popup.classList.remove("calc-editor-popup"), { once: true });
-      body.querySelector("textarea").focus();
-    });
-    box.append(edit, expand);
-  } else {
-    const apply = button("Готово", "primary", () => {
-      values.set("formula-code", edit.value);
-      popup.close();
-      updateCalculationView();
-    });
-    box.append(edit, apply);
-  }
+  box.append(edit, expand);
   return box;
 }
 
@@ -257,19 +269,54 @@ function counterDirectory(field, select, back) {
   const redraw = () => {
     const term = search.value.trim().toLocaleLowerCase("ru");
     list.replaceChildren();
-    if (field.key === "name") list.append(el("strong", "", "Аккаунт"));
-    for (const option of field.options.filter((value) => value.toLocaleLowerCase("ru").includes(term))) {
-      const row = button("", "picker-row", () => select(option));
-      row.append(el("span", "", option));
+    function addItem(parent, name) {
+      const row = button("", "picker-row", () => select(name));
+      row.append(el("span", "", name));
       if (field.key === "name") row.append(el("small", "", "Функция"));
-      list.append(row);
+      parent.append(row);
     }
+    if (field.key !== "name") {
+      for (const option of field.options.filter(value => value.toLowerCase().includes(term))) addItem(list,option);
+      return;
+    }
+    function group(parent, name, code, open) {
+      const section=el("details","counter-group");section.open=open;
+      const heading=el("summary");
+      heading.append(el("span","",name),el("small","",code));section.append(heading);parent.append(section);
+      return section;
+    }
+    if (!term) group(list,"Фильтр","Фильтр",false);
+    const account=group(list,"Аккаунт","Аккаунт",true);
+    const options=[...field.options.slice(2), ...field.options.slice(0,2)];
+    for (const name of options.filter(value=>value.toLowerCase().includes(term))) {
+      if (name==="Чаты" || name==="Звонки") {
+        const branch=group(account,name,name,false);
+        for(const child of options.filter(value=>value!==name && value.startsWith(name==="Чаты"?"Чат":"Звон"))) addItem(branch,child);
+      } else addItem(account,name);
+    }
+    if(!term)group(list,"Пользователь","Сотрудник",false);
   };
   search.addEventListener("input", redraw);
   redraw();
   body.append(search, list);
-  if (back) body.append(button("Назад", "text-button counter-back", back));
+  if (back) body.append(button("Назад", "text-button counter-back", () => back()));
   dialog(field.key === "name" ? "Справочник счетчиков" : field.label, body);
+  const cleanup = directoryFrame("counter-sheet");
+  const bar = popup.querySelector(".popup-title");
+  bar.prepend(search);
+  if (back) {
+    const cancelChild = event => {
+      event.preventDefault(); cleanup(); popup.classList.remove("counter-directory-popup"); back();
+    };
+    const close = bar.querySelector(".popup-close");
+    close.onclick = null;
+    close.addEventListener("click", e => { e.stopImmediatePropagation(); cancelChild(e); }, {capture:true});
+    popup.addEventListener("cancel", cancelChild);
+    const dispose = () => { cleanup(); popup.removeEventListener("cancel",cancelChild); };
+    const selectValue=select, returnBack=back;
+    select=value=>{dispose();selectValue(value);};
+    back=()=>{dispose();returnBack();};
+  }
   popup.classList.add("counter-directory-popup");
   popup.addEventListener("close", () => popup.classList.remove("counter-directory-popup"), { once: true });
   search.focus({ preventScroll: true });
