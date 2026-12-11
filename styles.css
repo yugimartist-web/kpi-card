@@ -193,6 +193,8 @@ button, input { font: inherit; letter-spacing: inherit; }
 .rail-group.bottom { gap: var(--space-l); }
 .icon { display: grid; place-items: center; width: var(--inline-xl); height: var(--inline-xl); }
 .icon img { display: block; }
+.rail-action { border: 0; padding: 0; background: transparent; border-radius: var(--radius-button); cursor: pointer; }
+.rail-action:focus-visible { outline: 2px solid var(--focus-border); outline-offset: 1px; }
 .circle { background: var(--pale); border-radius: var(--radius-button); }
 .today { align-content: center; line-height: 1; }
 .today small { font-size: 11px; }
