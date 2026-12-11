@@ -868,3 +868,12 @@ button.result-value:hover:not(:disabled) { color: var(--text-hover); }
   background: linear-gradient(var(--text-primary), var(--text-primary)) center / 7px 1px no-repeat,
     url("assets/metric-unchecked.svg") center no-repeat;
 }
+.period-totals-step h2 { padding-block: 0; line-height: 20px; }
+.period-totals-step .period-caption {
+  margin: 0 0 var(--space-m) var(--space-m);
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.period-totals-step .choices { width: 154px; margin-left: var(--space-2xs); }
+.period-totals-step .option > span { padding-inline: var(--space-s); }

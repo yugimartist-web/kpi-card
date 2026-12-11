@@ -81,8 +81,13 @@ function availableSteps() {
     (key !== "trend" || values.get("format") !== "Логический (да/нет)"));
 }
 
-function formatSettings() {
-  return formats[values.get("format")];
+const formulaTotals = [sum, average, ...bounds, "Последнее"];
+
+function periodTotals(settings = values) {
+  // Figma: «Итоги/Набор пунктов по периодам» switches to «Формула» only for this pair.
+  if (settings.get("audience") === "Сотрудникам и подразделениям" &&
+      settings.get("calculation") === "По формуле") return formulaTotals;
+  return formats[settings.get("format")].totals;
 }
 
 function periodLabel() {
@@ -92,7 +97,6 @@ function periodLabel() {
 function setFormat(value, settings = values) {
   settings.set("format", value);
   const format = formats[value];
-  if (!format.totals.includes(settings.get("period-totals"))) settings.delete("period-totals");
   if (!format.scale?.includes(settings.get("scale"))) {
     settings.delete("scale");
     if (format.scale) settings.set("scale", format.scale[0]);
@@ -333,7 +337,7 @@ function currentRow(step) {
   row.append(heading);
   const body = el("div", "options-body");
   row.append(body);
-  const group = () => choices(step.key, step.key === "period-totals" ? formatSettings().totals : step.options, (value) => updateChoice(step, value), step.details, step.icons);
+  const group = () => choices(step.key, step.key === "period-totals" ? periodTotals() : step.options, (value) => updateChoice(step, value), step.details, step.icons);
 
   switch (step.key) {
     case "format":
@@ -352,8 +356,12 @@ function currentRow(step) {
       else body.append(group());
       break;
     }
+    case "period-totals":
+      row.classList.add("period-totals-step");
+      body.append(el("p", "period-caption", periodLabel()), group());
+      break;
     default:
-      if (step.note || step.key === "period-totals") body.append(el("p", "note", step.note ?? periodLabel()));
+      if (step.note) body.append(el("p", "note", step.note));
       body.append(group());
   }
 
@@ -416,15 +424,26 @@ function anchoredMenu(title, content, trigger, width, variant) {
 }
 
 
+function refreshAfterEdit() {
+  if (values.has("period-totals") && !periodTotals().includes(values.get("period-totals"))) {
+    values.delete("period-totals");
+    goTo("period-totals");
+  } else if (current === "department" && !availableSteps().some(step => step.key === current)) {
+    goTo("payroll");
+  } else {
+    render();
+  }
+}
+
 function chooseFromMenu(step, trigger) {
-  const options = step.key === "period-totals" ? formatSettings().totals : step.options;
+  const options = step.key === "period-totals" ? periodTotals() : step.options;
   const group = choices(step.key, options, (value) => {
     values.set(step.key, value);
     if (step.key === "audience" && value === "Подразделениям" ||
         step.key === "calculation" && value === "По счетчику") values.delete("department");
     saved = false;
     popup.close();
-    render();
+    refreshAfterEdit();
     wizard.querySelector('[data-step="' + step.key + '"]')?.focus({ preventScroll: true });
     if (step.key === "payroll" && value === "Брать по виду НУ" && !values.has("accrual")) {
       popup.addEventListener("close", () => openPicker("accrual"), { once: true });
@@ -446,13 +465,11 @@ function editFormat(trigger) {
   redraw();
   anchoredMenu("Формат", body, trigger, menuWidths.format, "format-menu");
   const apply = iconButton("Применить формат", imageIcon("menu-check"), "confirm-icon", () => {
-    const hadTotals = values.has("period-totals");
     setFormat(draft.get("format"));
     if (draft.has("scale")) values.set("scale", draft.get("scale"));
     saved = false;
     popup.close();
-    if (hadTotals && !values.has("period-totals")) goTo("period-totals");
-    else render();
+    refreshAfterEdit();
   });
   popup.querySelector(".popup-close").before(apply);
 }
